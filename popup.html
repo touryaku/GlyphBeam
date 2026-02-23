@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 320px; padding: 10px; font-family: 'Segoe UI', sans-serif; background: #333; color: #eee; font-size: 12px; position: relative; }
+    
+    /* UTILS */
+    .hidden { display: none !important; }
+    .flex-col { display: flex; flex-direction: column; gap: 5px; } 
+    .flex-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    
+    /* MASTER SWITCH */
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid #555; padding-bottom: 8px;}
+    .title { font-size: 14px; font-weight: bold; color: #fff; }
+    .switch { position: relative; display: inline-block; width: 34px; height: 18px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #555; transition: .4s; border-radius: 34px; }
+    .slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+    input:checked + .slider { background-color: #28a745; }
+    input:checked + .slider:before { transform: translateX(16px); }
+
+    .content-wrapper { transition: opacity 0.3s; }
+    .content-wrapper.disabled { opacity: 0.3; pointer-events: none; }
+
+    /* INPUTS */
+    input[type="text"], select { width: 100%; padding: 5px; background: #444; border: 1px solid #555; color: white; border-radius: 2px; margin: 0; font-size: 12px; }
+    input:focus { outline: none; border-color: #007bff; }
+    input:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* SECTIONS */
+    .mode-switch { margin-bottom: 8px; border-bottom: 1px solid #555; padding-bottom: 6px; }
+    .radio-label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .section { display: none; margin-bottom: 5px;} 
+    .section.active { display: block; }
+    
+    /* --- NEW COMPACT REGEX GRID --- */
+    .regex-hint-container {
+      background-color: #222;
+      border: 1px solid #444;
+      padding: 5px;
+      margin-top: 4px;
+      border-radius: 4px;
+      
+      /* Grid Layout Config */
+      display: grid;
+      grid-template-columns: repeat(4, 1fr); /* 4 Equal Columns */
+      gap: 3px 2px; /* Tight spacing */
+    }
+    .regex-item {
+      font-family: 'Consolas', monospace;
+      font-size: 10px;
+      color: #aaa;
+      white-space: nowrap;
+    }
+    .regex-item span { color: #ce9178; font-weight: bold; }
+
+    /* MULTI-ROW */
+    .multi-row { margin-bottom: 3px; }
+    .multi-row input[type="text"] { flex-grow: 1; }
+    .multi-row input[type="color"] { width: 22px; height: 22px; border: none; padding: 0; background: none; cursor: pointer; transition: opacity 0.2s;}
+    .btn-xs { padding: 2px 6px; background: #555; color: #ccc; border: 1px solid #666; cursor: pointer; }
+    .btn-add { background: #444; border: 1px dashed #666; color: #aaa; margin-top: 4px; padding: 4px; width: 100%; cursor: pointer;}
+    .count-badge { min-width: 22px; text-align: center; font-size: 10px; color: #ddd; background: #444; border: 1px solid #666; border-radius: 2px; padding: 2px 4px; }
+
+    /* BUTTONS */
+    button.btn-main { width: 100%; padding: 6px; background: #007bff; color: white; border:none; border-radius: 2px; font-weight: 600; margin-top: 4px; cursor: pointer;}
+    button.btn-danger { width: 100%; padding: 6px; background: #dc3545; color: white; border:none; border-radius: 2px; margin-top: 4px; cursor: pointer;}
+    .storage-row { display: flex; gap: 2px; }
+    button.btn-sec { background: #555; color: white; border: 1px solid #666; cursor: pointer; padding: 5px; flex-grow: 1;}
+    button.btn-del { background: #a71d2a; color: white; border: 1px solid #a71d2a; cursor: pointer; padding: 5px; width: 30px;}
+    .link-btn { background:none; border:none; color:#007bff; cursor:pointer; font-size:11px; padding:0; text-decoration: underline; margin-left: 5px;}
+    .link-btn:hover { color: #4da3ff; }
+    .result-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
+    .nav-btn { padding: 2px 6px; min-width: 22px; }
+    .saved-panel { border-top: 1px solid #444; margin-top: 8px; padding-top: 6px; }
+    .saved-panel summary { list-style: none; cursor: pointer; color: #bbb; font-size: 11px; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+    .saved-panel summary::-webkit-details-marker { display: none; }
+    .saved-panel summary::after { content: '▸'; color: #888; font-size: 11px; }
+    .saved-panel[open] summary::after { content: '▾'; }
+    .saved-panel-body { margin-top: 6px; }
+    .options-stack { gap: 2px; }
+    .search-options-wrap { gap: 2px; }
+
+    hr { border: 0; border-top: 1px solid #444; margin: 8px 0; }
+    .input-label { color: #bbb; font-size: 11px; display: block; margin-bottom: 1px;}
+  </style>
+</head>
+<body>
+
+  <div class="header-row">
+    <div class="title">Extension Status</div>
+    <label class="switch">
+      <input type="checkbox" id="masterSwitch" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div id="mainContent" class="content-wrapper">
+
+    <div class="mode-switch flex-col">
+      <label class="radio-label"><input type="radio" name="searchMode" value="simple" checked> Simple Phrase</label>
+      <label class="radio-label"><input type="radio" name="searchMode" value="advanced"> Advanced Criteria</label>
+      <label class="radio-label"><input type="radio" name="searchMode" value="multi"> Multi-Color List</label>
+    </div>
+
+    <div id="simpleSection" class="section active">
+      <input type="text" id="simpleQuery" placeholder="Enter text...">
+    </div>
+
+    <div id="advancedSection" class="section">
+      <div class="flex-col">
+        <label class="input-label">All words:</label><input type="text" id="advAll">
+        <label class="input-label">Exact phrase:</label><input type="text" id="advExact">
+        <label class="input-label">Any word:</label><input type="text" id="advAny">
+        <label class="input-label">None (Exclude):</label><input type="text" id="advNone">
+      </div>
+    </div>
+
+    <div id="multiSection" class="section">
+      <div id="multiRowsContainer"></div>
+      <button id="btnAddRow" class="btn-add">+ Add Text Row</button>
+    </div>
+
+    <div class="flex-col search-options-wrap" style="margin-top: 6px;">
+      <label class="radio-label"><input type="checkbox" id="regexToggle"> Use Regex</label>
+      
+      <div id="regexHint" class="regex-hint-container hidden">
+        <div class="regex-item"><span>.</span> Any</div>
+        <div class="regex-item"><span>*</span> 0+</div>
+        <div class="regex-item"><span>+</span> 1+</div>
+        <div class="regex-item"><span>?</span> Opt</div>
+        
+        <div class="regex-item"><span>\d</span> Digit</div>
+        <div class="regex-item"><span>\w</span> Word</div>
+        <div class="regex-item"><span>\s</span> Space</div>
+        <div class="regex-item"><span>\b</span> Bnd</div>
+
+        <div class="regex-item"><span>^</span> Start</div>
+        <div class="regex-item"><span>$</span> End</div>
+        <div class="regex-item"><span>|</span> OR</div>
+        <div class="regex-item"><span>[]</span> Grp</div>
+      </div>
+
+      <div id="singleColorOptions" class="flex-row">
+         <div class="flex-col options-stack">
+           <label class="radio-label"><input type="checkbox" id="randomToggle"> Random Colors</label>
+           <label class="radio-label"><input type="checkbox" id="autoToggle"> Auto-Highlight</label>
+         </div>
+         <div class="flex-row">
+            <label style="color:#aaa; font-size:11px;">Color:</label>
+            <input type="color" id="colorPicker" value="#ffff00" style="width: 30px; height: 25px; padding:0; border:none; background:none;">
+         </div>
+      </div>
+
+      <div id="multiOptions" class="hidden flex-row">
+         <div class="flex-col options-stack">
+           <label class="radio-label"><input type="checkbox" id="randomToggleMulti"> Random Colors</label>
+           <label class="radio-label"><input type="checkbox" id="autoToggleMulti"> Auto-Highlight</label>
+         </div>
+      </div>
+    </div>
+
+    <hr>
+
+    <button id="btnHighlight" class="btn-main">Search & Highlight</button>
+    <button id="btnClear" class="btn-danger">Clear</button>
+
+    <div class="result-row">
+      <div>Found: <span id="resultCount">0</span> | Current: <span id="currentIndex">0</span></div>
+      <div class="flex-row">
+        <button id="btnPrev" class="btn-xs nav-btn">&lt;</button>
+        <button id="btnNext" class="btn-xs nav-btn">&gt;</button>
+      </div>
+    </div>
+
+    <details class="saved-panel">
+      <summary>Saved Searches</summary>
+      <div class="saved-panel-body">
+        <div class="flex-row" style="margin-bottom: 2px;">
+          <div style="margin-left:auto;">
+            <button id="btnImport" class="link-btn">Import JSON</button>
+            <button id="btnExport" class="link-btn">Export JSON</button>
+            <input type="file" id="fileInput" accept=".json" style="display:none;">
+          </div>
+        </div>
+        
+        <select id="savedList" size="3" style="height: 45px; margin-bottom: 4px;"></select>
+        
+        <div class="storage-row">
+          <input type="text" id="saveName" placeholder="Name..." style="flex-grow: 2;">
+          <button id="btnSave" class="btn-sec">Save</button>
+          <button id="btnLoad" class="btn-sec">Load</button>
+          <button id="btnDelete" class="btn-del" title="Delete">X</button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
